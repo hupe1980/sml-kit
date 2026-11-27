@@ -23,3 +23,6 @@ Cargo.lock.bak
 **/mutants.out*/
 
 .DS_Store
+
+# Spec Kit skills generated for Codex: local, like .specify/ and .claude/.
+/.agents/skills/speckit-*/
