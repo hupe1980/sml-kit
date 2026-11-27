@@ -1,0 +1,43 @@
+[package]
+name = "sml-kit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "SML (Smart Message Language) for Rust: German smart meter readout with a sans-I/O, no_std, allocation-free core"
+homepage = "https://hupe1980.github.io/sml-kit/"
+documentation = "https://docs.rs/sml-kit"
+repository = "https://github.com/hupe1980/sml-kit"
+license = "MIT OR Apache-2.0"
+keywords = ["sml", "smart-meter", "metering", "obis", "energy"]
+categories = ["embedded", "encoding", "parser-implementations", "no-std"]
+include = ["/src", "/examples", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "/LICENSE-APACHE"]
+
+# No dependencies, on purpose: the decoder faces bytes from an optical head or a
+# gateway's meter bus before anything about them is known, and every crate in the
+# tree is one more thing somebody has to trust (D-001).
+[dependencies]
+
+[features]
+default = ["std"]
+# `std` adds `std::error::Error` for `Error` and nothing else. The core never
+# allocates, with or without it.
+std = []
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[[example]]
+name = "readout"   # a simulated meter telegram, framed, decoded and printed
+path = "examples/readout.rs"
+required-features = ["std"]
+
+[[example]]
+name = "decode"    # hex on stdin, the readings out — for a capture from a real meter
+path = "examples/decode.rs"
+required-features = ["std"]

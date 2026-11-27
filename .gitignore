@@ -1,0 +1,25 @@
+/target
+**/*.rs.bk
+Cargo.lock.bak
+
+# Internal design notes and feature specifications: local only, like every sibling.
+# The BSI/DIN source documents under concepts/reference/ are copyrighted and must not
+# be redistributed.
+/concepts/
+/specs/
+/.specify/
+/.claude/
+
+# Zola output
+/site/public/
+
+# Fuzzing
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+
+# cargo-mutants
+**/mutants.out*/
+
+.DS_Store
