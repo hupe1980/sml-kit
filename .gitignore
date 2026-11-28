@@ -19,10 +19,11 @@ Cargo.lock.bak
 /fuzz/artifacts/
 /fuzz/coverage/
 
-# cargo-mutants
-**/mutants.out*/
 
 .DS_Store
 
 # Spec Kit skills generated for Codex: local, like .specify/ and .claude/.
 /.agents/skills/speckit-*/
+
+# Bug reports and feature requests drafted while working: local only.
+/FEEDBACK_*.md

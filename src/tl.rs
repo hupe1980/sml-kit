@@ -26,7 +26,7 @@ pub const ABSENT: u8 = 0x01;
 pub const MAX_DEPTH: u8 = 16;
 
 /// The type of an SML value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     /// `000`: a byte string.
     OctetString,
@@ -53,7 +53,7 @@ impl Kind {
 }
 
 /// A decoded type-length field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Tl {
     /// The value's type.
     pub kind: Kind,
@@ -63,10 +63,18 @@ pub struct Tl {
 }
 
 /// A cursor over SML bytes. Never allocates and never panics.
-#[derive(Clone, Debug)]
+///
+/// `Debug` shows the position and length, never the bytes: they may hold credentials.
+#[derive(Clone)]
 pub struct Reader<'a> {
     buf: &'a [u8],
     pos: usize,
+}
+
+impl core::fmt::Debug for Reader<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Reader").field("pos", &self.pos).field("len", &self.buf.len()).finish()
+    }
 }
 
 impl<'a> Reader<'a> {
@@ -265,10 +273,17 @@ fn sign_extend(bytes: &[u8]) -> i64 {
 /// A cursor that writes SML values into a caller-provided buffer.
 ///
 /// Used by the tests and simulators; a meter readout client never needs it.
-#[derive(Debug)]
+///
+/// `Debug` shows the position and capacity, never the bytes.
 pub struct Writer<'b> {
     buf: &'b mut [u8],
     pos: usize,
+}
+
+impl core::fmt::Debug for Writer<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("Writer").field("pos", &self.pos).field("capacity", &self.buf.len()).finish()
+    }
 }
 
 impl<'b> Writer<'b> {
@@ -362,6 +377,32 @@ impl<'b> Writer<'b> {
         self.raw(be.get(8 - width..).unwrap_or(&[]))
     }
 
+    /// Write an unsigned integer in the smallest of 1, 2, 4 or 8 bytes that holds it.
+    pub fn unsigned_min(&mut self, v: u64) -> Result<()> {
+        let width = [1usize, 2, 4].into_iter().find(|&w| v >> (8 * w) == 0).unwrap_or(8);
+        self.unsigned(v, width)
+    }
+
+    /// Write a signed integer in the smallest of 1, 2, 4 or 8 bytes that holds it.
+    pub fn integer_min(&mut self, v: i64) -> Result<()> {
+        let width = [1usize, 2, 4]
+            .into_iter()
+            .find(|&w| {
+                let half = 1i64 << (8 * w - 1);
+                (-half..half).contains(&v)
+            })
+            .unwrap_or(8);
+        self.integer(v, width)
+    }
+
+    /// Write an optional octet string: the absent marker for `None`.
+    pub fn opt_octet_string(&mut self, bytes: Option<&[u8]>) -> Result<()> {
+        match bytes {
+            Some(b) => self.octet_string(b),
+            None => self.absent(),
+        }
+    }
+
     /// Write the end-of-message marker.
     pub fn end_of_message(&mut self) -> Result<()> {
         self.raw(&[END_OF_MESSAGE])
@@ -435,6 +476,13 @@ mod tests {
 
     #[test]
     fn deep_nesting_is_bounded() {
+        // 16 nested lists around a value is the limit; one more is an error.
+        let mut ok = [0x71u8; 17];
+        ok[16] = 0x01;
+        assert_eq!(Reader::new(&ok).skip(), Ok(()));
+        let mut deep = [0x71u8; 18];
+        deep[17] = 0x01;
+        assert_eq!(Reader::new(&deep).skip(), Err(Error::DepthLimit));
         let input = [0x71u8; 64];
         assert_eq!(Reader::new(&input).skip(), Err(Error::DepthLimit));
     }
@@ -443,8 +491,65 @@ mod tests {
     fn writer_rejects_values_that_do_not_fit() {
         let mut buf = [0u8; 16];
         let mut w = Writer::new(&mut buf);
+        assert_eq!(w.integer(-129, 1), Err(Error::ValueOutOfRange));
+        assert_eq!(w.integer(-32_769, 2), Err(Error::ValueOutOfRange));
+        assert!(w.integer(-32_768, 2).is_ok());
+        let mut buf = [0u8; 16];
+        let mut w = Writer::new(&mut buf);
         assert_eq!(w.unsigned(256, 1), Err(Error::ValueOutOfRange));
         assert_eq!(w.integer(128, 1), Err(Error::ValueOutOfRange));
         assert!(w.integer(-128, 1).is_ok());
+    }
+
+    #[test]
+    fn tl_fields_of_up_to_four_bytes() {
+        // A 4-byte TL: octet string of 0x1000 total bytes, here only its header.
+        let mut r = Reader::new(&[0x81, 0x80, 0x80, 0x04]);
+        assert_eq!(r.read_tl(), Ok(Tl { kind: Kind::OctetString, len: 0x1004 - 4 }));
+        assert_eq!(Reader::new(&[0x81, 0x80, 0x80, 0x80, 0x05]).read_tl(), Err(Error::InvalidLength));
+        // 15 data bytes need 16 in total: two TL bytes.
+        let mut buf = [0u8; 32];
+        let mut w = Writer::new(&mut buf);
+        w.octet_string(&[9; 15]).unwrap();
+        assert_eq!(&buf[..2], &[0x81, 0x01]);
+        assert_eq!(Reader::new(&buf).octet_string().unwrap(), &[9; 15]);
+        let mut w = Writer::new(&mut buf);
+        w.octet_string(&[9; 14]).unwrap();
+        assert_eq!(buf[0], 0x0F);
+    }
+
+    #[test]
+    fn an_integer_without_bytes_is_an_error() {
+        assert_eq!(Reader::new(&[0x61]).unsigned(), Err(Error::InvalidLength));
+        assert_eq!(Reader::new(&[0x51]).integer(), Err(Error::InvalidLength));
+        assert_eq!(Reader::new(&[0x6A, 0, 0, 0, 0, 0, 0, 0, 0, 0]).unsigned(), Err(Error::InvalidLength));
+    }
+
+    #[test]
+    fn debug_shows_positions_not_bytes() {
+        extern crate std;
+        let r = Reader::new(&[1, 2, 3]);
+        assert_eq!(std::format!("{r:?}"), "Reader { pos: 0, len: 3 }");
+        let mut buf = [0u8; 4];
+        let w = Writer::new(&mut buf);
+        assert_eq!(std::format!("{w:?}"), "Writer { pos: 0, capacity: 4 }");
+    }
+
+    #[test]
+    fn minimal_widths() {
+        for (v, tl) in [(0u64, 0x62), (255, 0x62), (256, 0x63), (65_536, 0x65), (u64::MAX, 0x69)] {
+            let mut buf = [0u8; 16];
+            let mut w = Writer::new(&mut buf);
+            w.unsigned_min(v).unwrap();
+            assert_eq!(buf[0], tl, "{v}");
+            assert_eq!(Reader::new(&buf).unsigned().unwrap(), v);
+        }
+        for (v, tl) in [(-128i64, 0x52), (127, 0x52), (128, 0x53), (-32_769, 0x55), (i64::MIN, 0x59)] {
+            let mut buf = [0u8; 16];
+            let mut w = Writer::new(&mut buf);
+            w.integer_min(v).unwrap();
+            assert_eq!(buf[0], tl, "{v}");
+            assert_eq!(Reader::new(&buf).integer().unwrap(), v);
+        }
     }
 }

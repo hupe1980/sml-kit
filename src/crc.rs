@@ -1,33 +1,43 @@
-//! CRC-16/X-25, the checksum SML uses for both the transport frame and each message.
+//! CRC-16/X-25, the checksum SML uses for both the transport frame and each message,
+//! and CRC-16/KERMIT, the checksum some meters use instead.
 //!
-//! Parameters: polynomial 0x1021 (reflected 0x8408), initial value 0xFFFF, input and
-//! output reflected, final XOR 0xFFFF. The standard check value over `"123456789"` is
-//! `0x906E`.
+//! **CRC-16/X-25**: polynomial 0x1021 (reflected 0x8408), initial value 0xFFFF, input and
+//! output reflected, final XOR 0xFFFF. Check value over `"123456789"`: `0x906E`.
 //!
-//! **Byte order on the wire.** This crate assumes the CRC is transmitted low byte first,
-//! as in HDLC, both in the transport end sequence and in a message's `Unsigned16` CRC
-//! field. That assumption is decision D-003 and is the first thing the real-meter
-//! corpus has to confirm. [`CrcCheck::Lenient`] accepts either order for meters that
-//! disagree.
+//! **Byte order on the wire.** The CRC is transmitted low byte first, as in HDLC, both in
+//! the transport end sequence and in a message's `Unsigned16` CRC field.
+//! Every CRC-valid frame in the public real-meter corpus agrees.
+//!
+//! **CRC-16/KERMIT** uses the same reflected polynomial with initial value 0 and no final
+//! XOR (check value `0x2189`). Some Holley DTZ541 units compute it instead of X-25.
+//! [`CrcCheck::Lenient`] accepts it; [`CrcCheck::Strict`] does not.
 
 /// How strictly a CRC is checked.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CrcCheck {
-    /// The CRC must match, low byte first on the wire. The default.
+    /// CRC-16/X-25, low byte first on the wire. The default, and what the specification
+    /// and every conforming meter use.
     #[default]
     Strict,
-    /// The CRC must match in either byte order.
+    /// CRC-16/X-25 or CRC-16/KERMIT, each in either byte order, for meters that deviate
+    /// (some Holley DTZ541 send KERMIT).
+    ///
+    /// Four values are accepted instead of one, so a corrupted telegram passes with a
+    /// probability of 4/65536 instead of 1/65536. Use it for the meter that needs it,
+    /// not as a default.
     Lenient,
     /// The CRC is not checked. For captures known to be damaged, never for billing.
     Off,
 }
 
 impl CrcCheck {
-    /// Whether a CRC read from the wire as a big-endian `u16` matches the computed one.
-    pub(crate) fn accepts(self, computed: u16, wire_be: u16) -> bool {
+    /// Whether a CRC read from the wire as a big-endian `u16` matches.
+    ///
+    /// `x25` and `kermit` are the CRCs computed over the same bytes.
+    pub(crate) fn accepts(self, x25: u16, kermit: u16, wire_be: u16) -> bool {
         match self {
-            Self::Strict => wire_be == computed.swap_bytes(),
-            Self::Lenient => wire_be == computed.swap_bytes() || wire_be == computed,
+            Self::Strict => wire_be == x25.swap_bytes(),
+            Self::Lenient => [x25, x25.swap_bytes(), kermit, kermit.swap_bytes()].contains(&wire_be),
             Self::Off => true,
         }
     }
@@ -53,17 +63,24 @@ const fn table() -> [u16; 256] {
 
 static TABLE: [u16; 256] = table();
 
+/// One table step of the reflected 0x1021 polynomial, shared by X-25 and KERMIT.
+fn step(crc: u16, byte: u8) -> u16 {
+    let [low, _] = (crc ^ u16::from(byte)).to_le_bytes();
+    // A `u8` index is always inside the 256-entry table.
+    (crc >> 8) ^ TABLE.get(usize::from(low)).copied().unwrap_or(0)
+}
+
 /// An incremental CRC-16/X-25.
 #[derive(Clone, Copy, Debug)]
-pub struct Crc16(u16);
+pub struct X25(u16);
 
-impl Default for Crc16 {
+impl Default for X25 {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Crc16 {
+impl X25 {
     /// A fresh CRC.
     pub const fn new() -> Self {
         Self(0xFFFF)
@@ -71,12 +88,7 @@ impl Crc16 {
 
     /// Add bytes.
     pub fn update(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            let [low, _] = (self.0 ^ u16::from(b)).to_le_bytes();
-            // A `u8` index is always inside the 256-entry table.
-            let entry = TABLE.get(usize::from(low)).copied().unwrap_or(0);
-            self.0 = (self.0 >> 8) ^ entry;
-        }
+        self.0 = bytes.iter().fold(self.0, |c, &b| step(c, b));
     }
 
     /// The CRC of everything added so far.
@@ -85,9 +97,37 @@ impl Crc16 {
     }
 }
 
+/// An incremental CRC-16/KERMIT.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Kermit(u16);
+
+impl Kermit {
+    /// A fresh CRC.
+    pub const fn new() -> Self {
+        Self(0)
+    }
+
+    /// Add bytes.
+    pub fn update(&mut self, bytes: &[u8]) {
+        self.0 = bytes.iter().fold(self.0, |c, &b| step(c, b));
+    }
+
+    /// The CRC of everything added so far.
+    pub const fn finish(self) -> u16 {
+        self.0
+    }
+}
+
 /// The CRC-16/X-25 of `bytes`.
-pub fn crc16(bytes: &[u8]) -> u16 {
-    let mut c = Crc16::new();
+pub fn x25(bytes: &[u8]) -> u16 {
+    let mut c = X25::new();
+    c.update(bytes);
+    c.finish()
+}
+
+/// The CRC-16/KERMIT of `bytes`.
+pub fn kermit(bytes: &[u8]) -> u16 {
+    let mut c = Kermit::new();
     c.update(bytes);
     c.finish()
 }
@@ -97,24 +137,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn standard_check_value() {
-        assert_eq!(crc16(b"123456789"), 0x906E);
+    fn standard_check_values() {
+        assert_eq!(x25(b"123456789"), 0x906E);
+        assert_eq!(kermit(b"123456789"), 0x2189);
     }
 
     #[test]
     fn incremental_equals_one_shot() {
-        let mut c = Crc16::new();
+        let mut c = X25::new();
         c.update(b"1234");
         c.update(b"56789");
-        assert_eq!(c.finish(), crc16(b"123456789"));
+        assert_eq!(c.finish(), x25(b"123456789"));
     }
 
+    // 001-real-meter-readiness/SR-003
     #[test]
-    fn strict_wants_low_byte_first() {
-        let crc = 0x906E;
-        assert!(CrcCheck::Strict.accepts(crc, 0x6E90));
-        assert!(!CrcCheck::Strict.accepts(crc, 0x906E));
-        assert!(CrcCheck::Lenient.accepts(crc, 0x906E));
-        assert!(CrcCheck::Off.accepts(crc, 0));
+    fn strict_wants_x25_low_byte_first() {
+        let (x25, k) = (0x906E, 0x2189);
+        assert!(CrcCheck::Strict.accepts(x25, k, 0x6E90));
+        assert!(!CrcCheck::Strict.accepts(x25, k, 0x906E));
+        assert!(!CrcCheck::Strict.accepts(x25, k, 0x2189));
+        assert!(!CrcCheck::Strict.accepts(x25, k, 0x8921));
+        for wire in [0x6E90, 0x906E, 0x2189, 0x8921] {
+            assert!(CrcCheck::Lenient.accepts(x25, k, wire));
+        }
+        assert!(!CrcCheck::Lenient.accepts(x25, k, 0x1234));
+        assert!(CrcCheck::Off.accepts(x25, k, 0));
+        assert_eq!(CrcCheck::default(), CrcCheck::Strict);
     }
 }

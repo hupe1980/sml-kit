@@ -1,34 +1,134 @@
 {% extends "base.html" %}
 
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "name": {{ config.title | json_encode | safe }},
+      "url": {{ (config.base_url ~ "/") | json_encode | safe }},
+      "description": {{ config.description | json_encode | safe }},
+      "inLanguage": "en"
+    },
+    {
+      "@type": "SoftwareSourceCode",
+      "name": {{ config.extra.crate_name | json_encode | safe }},
+      "description": {{ config.description | json_encode | safe }},
+      "codeRepository": {{ config.extra.repository | json_encode | safe }},
+      "programmingLanguage": "Rust",
+      "runtimePlatform": "Rust {{ config.extra.msrv }} or newer, std or no_std",
+      "license": ["https://spdx.org/licenses/MIT.html", "https://spdx.org/licenses/Apache-2.0.html"],
+      "url": {{ (config.base_url ~ "/") | json_encode | safe }},
+      "keywords": "SML, Smart Message Language, smart meter, Stromzähler auslesen, moderne Messeinrichtung, BSI TR-03109, OBIS, IR reading head, Rust, no_std, embedded"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {% for item in section.extra.faq %}{
+          "@type": "Question",
+          "name": {{ item.q | json_encode | safe }},
+          "acceptedAnswer": { "@type": "Answer", "text": {{ item.a | json_encode | safe }} }
+        }{% if not loop.last %},{% endif %}{% endfor %}
+      ]
+    }
+  ]
+}
+</script>
+{% endblock %}
+
 {% block content %}
 <div class="wrap">
   <section class="hero">
-    <h1>SML for Rust</h1>
-    <p class="lede">Read German smart meters: the optical interface of a basic meter, or the meter bus
-      behind a smart-meter gateway. Sans-I/O, <code>no_std</code>, no allocator, no dependencies,
-      and exact readings, never floats.</p>
+    <p class="eyebrow">Rust crate · <code>no_std</code> · MIT or Apache-2.0</p>
+    <h1>Read German smart meters <span class="accent">in Rust</span></h1>
+    <p class="lede">sml-kit decodes SML, the protocol of every German basic meter, from an infrared
+      reading head or the meter bus behind a smart-meter gateway into exact readings. Sans-I/O,
+      no allocator, no dependencies, and it never panics on what a meter sends.</p>
     <div class="cta">
       <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md') }}">Get started</a>
-      <a class="btn" href="{{ config.extra.docs_rs }}">Rust API</a>
+      <a class="btn" href="{{ get_url(path='@/docs/what-is-sml.md') }}">What is SML?</a>
       <a class="btn" href="{{ config.extra.repository }}">GitHub</a>
     </div>
+    <pre class="install"><code>cargo add sml-kit</code></pre>
   </section>
+
+  <ul class="stats" aria-label="At a glance">
+    <li><strong>216</strong><span>real meter frames tested</span></li>
+    <li><strong>8</strong><span>manufacturers</span></li>
+    <li><strong>0</strong><span>dependencies</span></li>
+    <li><strong>0</strong><span>floats, allocations, <code>unsafe</code></span></li>
+  </ul>
+
+  <section aria-labelledby="how">
+    <h2 id="how">From the meter to a number</h2>
+    <ol class="steps">
+      <li><strong>Meter</strong><span>pushes an SML telegram about every second over its optical interface</span></li>
+      <li><strong>Reading head</strong><span>turns the infrared light into bytes on a serial port (9600 baud, 8N1)</span></li>
+      <li><strong><code>Decoder</code></strong><span>finds the frame in the byte stream and checks its CRC</span></li>
+      <li><strong><code>readout</code></strong><span>checks every message and returns the list of readings</span></li>
+      <li><strong><code>Quantity</code></strong><span><code>15338555.7 Wh</code>: exact, with its unit, as the meter sent it</span></li>
+    </ol>
+  </section>
+
   <div class="split">
-    <div>
+    <section>
       <h2 id="read">Read a meter</h2>
-      <p>Feed bytes as they arrive. The decoder finds frames, checks the CRCs and hands out readings.</p>
+      <p>Feed bytes as they arrive, in any piece size. The decoder keeps a frame that spans
+        several reads.</p>
 {{ load_data(path="includes/snippet-read.md", format="plain") | markdown | safe }}
-    </div>
-    <div>
+    </section>
+    <section>
       <h2 id="simulate">Simulate one</h2>
-      <p>Write a meter telegram with correct CRCs, for tests and for simulators upstream.</p>
+      <p>Write a meter telegram with correct CRCs: for tests, simulators and request files a
+        gateway sends.</p>
 {{ load_data(path="includes/snippet-sim.md", format="plain") | markdown | safe }}
+    </section>
+  </div>
+
+  <section aria-labelledby="why">
+    <h2 id="why">Built for meters you do not control</h2>
+    <div class="grid features">
+      <div class="card"><h3>Exact, never floats</h3><p>A reading is <code>mantissa × 10^scaler</code> with its unit. A meter reading is evidence for an invoice; it stays exactly what the meter sent.</p></div>
+      <div class="card"><h3>Never panics on input</h3><p>Truncated, corrupted and random bytes are errors. Panics are denied by lint, the release build is checked for panic paths, and every parser is fuzzed.</p></div>
+      <div class="card"><h3>Sans-I/O, <code>no_std</code></h3><p>No ports, clocks or allocator inside. The same decoder runs on a Cortex-M, in an Embassy or Tokio task, or over a capture file.</p></div>
+      <div class="card"><h3>Strict by default</h3><p>Both CRCs are checked as specified. Each deviation a real meter needs is a named option, and the capture tool tells you which one.</p></div>
+      <div class="card"><h3>Both directions</h3><p>Every message a gateway or service tool exchanges is typed, read and written: request files, parameters, profiles, the logbook.</p></div>
+      <div class="card"><h3>No secrets in logs</h3><p>Every request that carries a password prints it as <code>&lt;redacted&gt;</code>, and no parser's <code>Debug</code> shows payload bytes.</p></div>
     </div>
-  </div>
-  <div class="grid">
-    <a class="card card-link" href="{{ get_url(path='@/docs/wire-format.md') }}"><h3>The wire format</h3><p>Transport v1, the TL encoding, messages and list entries, byte by byte.</p></a>
-    <a class="card card-link" href="{{ get_url(path='@/docs/embedded.md') }}"><h3>Embedded builds</h3><p>A caller-owned buffer, no allocator and no panic path on a Cortex-M.</p></a>
-    <a class="card card-link" href="{{ get_url(path='@/docs/status.md') }}"><h3>Status</h3><p>What is implemented, what is assumed, and what a real meter still has to confirm.</p></a>
-  </div>
+  </section>
+
+  <section aria-labelledby="meters">
+    <h2 id="meters">Tested against real meters</h2>
+    <p>Every CRC-valid frame of the public <a href="https://github.com/devZer0/libsml-testing">libsml-testing</a> collection reads, strictly for every meter but one.</p>
+    <ul class="chips">{% for m in section.extra.manufacturers %}<li>{{ m }}</li>{% endfor %}</ul>
+    <p><a href="{{ get_url(path='@/docs/meter-quirks.md') }}">Which meters deviate, and how to read them →</a></p>
+  </section>
+
+  <section aria-labelledby="docs">
+    <h2 id="docs">Documentation</h2>
+    <div class="grid">
+      {% set docs = get_section(path="docs/_index.md") %}
+      {% for p in docs.pages %}
+      <a class="card card-link" href="{{ p.permalink }}"><h3>{{ p.title }}</h3><p>{{ p.description }}</p></a>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="faq" class="faq">
+    <h2 id="faq">Questions</h2>
+    {% for item in section.extra.faq %}
+    <details><summary>{{ item.q }}</summary><p>{{ item.a }}</p></details>
+    {% endfor %}
+  </section>
+
+  <section class="closing">
+    <h2>Read your meter</h2>
+    <div class="cta">
+      <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started.md') }}">Get started</a>
+      <a class="btn" href="{{ config.extra.docs_rs }}">API reference</a>
+    </div>
+  </section>
 </div>
 {% endblock %}

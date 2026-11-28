@@ -23,7 +23,9 @@ is an escape, and the next word is a command:
 | `1a pp cc cc` | End of frame: `pp` padding bytes, then the CRC |
 
 The CRC is CRC-16/X-25 over every transmitted byte from the start sequence up to and
-including the padding count.
+including the padding count, sent **low byte first**. Every CRC-valid real-meter capture
+in the corpus agrees. (Some Holley DTZ541 compute CRC-16/KERMIT instead; see
+[Meter quirks](@/docs/meter-quirks.md).)
 
 ## Type-length encoding
 
@@ -61,9 +63,12 @@ Examples: `07 01 00 01 08 00 ff` is the OBIS code `1-0:1.8.0*255`; `62 1e` is un
   72                    messageBody: List(2)
     65 00 00 07 01        tag: GetList.Res
     77 …                  body: List(7)
-  63 cc cc              crc16 over the message up to here
+  63 cc cc              crc16 over the message up to here, low byte first
 00                    end of message
 ```
+
+The CRC field is an `Unsigned16`, but a sender may drop a leading zero byte: `62 cc` is
+valid too (ISKRA MT691 does it).
 
 ## A list entry
 
@@ -81,6 +86,23 @@ Examples: `07 01 00 01 08 00 ff` is the OBIS code `1-0:1.8.0*255`; `62 1e` is un
 
 123456789 × 10⁻¹ Wh = **12345678.9 Wh**, which `Quantity` keeps exact.
 
+A value can also be a time (`SML_ListType`, choice 1): `72 62 01` followed by an
+`SML_Time`. sml-kit reads it as `SmlValue::Time`.
+
+## SML_Time
+
+```text
+72  62 01  65 00 01 02 03     secIndex: seconds since a device epoch
+72  62 02  65 65 5f 1c 00     timestamp: seconds since 1970 (UTC)
+72  62 03  73 65 … 53 … 53 …  localTimestamp: timestamp, local and season offset (minutes)
+```
+
+## Server ID
+
+A German meter's 10-byte server ID is `type · medium · manufacturer (3 letters) · block ·
+serial (u32)`: `0a 01 49 53 4b 00 04 7a 55 44` is printed on the meter as
+**1 ISK00 75126084**, and `ServerId` displays it that way.
+
 ## A typical telegram
 
 A basic meter's push telegram is one frame with three messages:
@@ -88,3 +110,20 @@ A basic meter's push telegram is one frame with three messages:
 1. `OpenResponse` with the server ID,
 2. `GetListResponse` with the readings,
 3. `CloseResponse`.
+
+## A parameter tree
+
+```text
+73                    SML_Tree: List(3)
+  07 81 81 c7 82 01 ff  parameterName   device identification
+  01                    parameterValue  absent: a node
+  73                    child_List: List(3)
+    73                    SML_Tree
+      07 81 81 c7 82 03 ff  manufacturer
+      72 62 01 04 45 4d 48  value: choice 1 (SML_Value), "EMH"
+      01                    no children
+    …
+```
+
+`SML_ProcParValue` is `List(2) { choice, value }`: 1 value, 2 period entry, 3 tupel entry,
+4 time, 5 list entry.

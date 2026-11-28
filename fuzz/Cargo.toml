@@ -27,3 +27,10 @@ path = "fuzz_targets/message.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "obis"
+path = "fuzz_targets/obis.rs"
+test = false
+doc = false
+bench = false

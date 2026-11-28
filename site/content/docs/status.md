@@ -1,46 +1,53 @@
 +++
 title = "Status"
-description = "What sml-kit implements, what it assumes, and what a real meter still has to confirm."
+description = "What sml-kit supports, what real meters have confirmed, and its limits."
 weight = 80
 +++
 
-## Implemented
+## Supported
 
-| Area | Supported |
+| Area | Support |
 |---|---|
 | Transport | Version 1: start and end sequences, escaping, padding, frame CRC; noise before a frame is skipped |
-| Encoding | Octet strings, booleans, integers and unsigned values of 1–8 bytes, lists, multi-byte TL |
+| Encoding | Every SML type: octet strings, booleans, integers and unsigned values of 1–8 bytes, lists, multi-byte TL |
 | Messages | `SML_Message` with message CRC and end-of-message check |
-| Bodies | `OpenResponse`, `GetListResponse`, `CloseResponse`, `Attention` typed; all others kept as raw bytes |
-| Values | OBIS names, DLMS unit codes, scaler, `SML_Time` (sec index, timestamp, local timestamp) |
-| Writing | TL `Writer`, `encode_frame`, `sim::Telegram` |
+| Bodies | Open, Close, GetList, Get/SetProcParameter, GetProfileList and GetProfilePack (requests and responses), Attention: typed, read and written. COSEM bodies are kept as raw bytes |
+| Values | OBIS names and parsing, the full DLMS unit table, scaler, `SML_Time`, server IDs, energy direction from the status word |
+| Deviations | Holley KERMIT CRC, time without choice, DZG DVS74 power sign: named options, off by default ([Meter quirks](@/docs/meter-quirks.md)) |
+| I/O | Blocking `io::FrameReader` (`std`); async in any runtime over the same `Decoder` |
+| Writing | `Writer`, `Message::write`, `SmlFile`, `encode_frame`, `sim::Telegram` |
 
-## Assumed, not yet confirmed
+## Confirmed by real meters
 
-These two details are implemented as the specification is understood, but **no real
-meter capture has confirmed them yet**:
+Every CRC-valid frame of the public
+[libsml-testing](https://github.com/devZer0/libsml-testing) collection reads: 216 frames
+from 8 manufacturers. They confirm two details the specification leaves open to
+interpretation:
 
-1. **CRC byte order.** Both CRCs are taken to be transmitted low byte first, as in HDLC.
-   If your meter decodes only with `CrcCheck::Lenient`, it disagrees. Please open an
-   issue with the capture.
-2. **Aligned escapes.** Escape sequences are taken to start on 4-byte boundaries after
-   the start sequence, which is why the payload is padded.
+- **CRC byte order**: both CRCs are CRC-16/X-25, sent low byte first.
+- **Aligned escapes**: escape sequences start on 4-byte boundaries after the start
+  sequence.
 
-A corpus of real captures from several manufacturers is the next milestone. Until it
-exists, sml-kit agrees with itself and survives malformed input, and nothing more is
-claimed.
+CI fetches the collection at a pinned commit (it has no licence, so it is never
+committed); captures that may be redistributed are in `tests/corpus/`.
 
-## Not yet implemented
+The bodies a client sends (parameters, profiles) are tested with vectors after FNN
+Lastenheft EDL and TR-03109-1, not with captures: none are public. If you have one,
+please [open an issue](https://github.com/hupe1980/sml-kit/issues).
 
-- Requests: `OpenRequest`, `GetListRequest`, `CloseRequest` (for bidirectional use)
-- `GetProfilePack`, `GetProfileList`, `GetProcParameter`, `SetProcParameter`
-- Signature verification (`valueSignature`, `listSignature`, `globalSignature`)
-- Transport version 2
-- An I/O shell for serial reading heads (std and Tokio)
+## Limits
 
-## Verification
+- **Signatures are not verified.** `valueSignature`, `listSignature`, `globalSignature`
+  and profile signatures are exposed as bytes; nothing in the API calls a reading
+  authenticated.
+- **Transport version 2 is not supported.** FNN Lastenheft EDL requires version 1, and no
+  known device sends version 2. A version-2 start sequence is skipped as noise.
+- **IEC 62056-21 (D0) text is not SML.** Some older meters send it; the `decode` example
+  recognises it.
 
-- Unit tests for every layer, an end-to-end telegram test, truncation at every byte and
-  a mutation test over random bytes, all in `cargo test`
-- Fuzz targets for the transport and the message layer, run in CI
-- A panic-symbol scan of the `no_std` release build, in CI
+## How it is checked
+
+- Truncation at every byte of every body, random corruption, and a write-then-read test
+  over every real frame.
+- Fuzz targets for the transport, the message layer and OBIS parsing.
+- The `no_std` release build is scanned for panic symbols, and the library for float types.

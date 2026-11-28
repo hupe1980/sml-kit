@@ -5,7 +5,7 @@ export RUSTFLAGS := "-D warnings"
 default: ci
 
 # Everything CI gates on, runnable locally.
-ci: test lint no-std panic-free
+ci: test lint no-std panic-free no-floats
 
 test:
     cargo test --all-features
@@ -32,13 +32,32 @@ panic-free:
     fi
     echo "no panic symbols"
 
+# Readings are exact: no float type anywhere in the library.
+no-floats:
+    #!/usr/bin/env bash
+    if grep -rnwE 'f32|f64' src/; then echo "a float type in the library"; exit 1; fi
+    echo "no floats"
+
+# The largest public real-meter collection has no licence, so it is fetched, never
+# committed: pinned by commit, into target/. Then:
+#   cargo test --test corpus -- --ignored
+corpus:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    dir=target/corpus/libsml-testing
+    rev=a3c7869fca8ad73c34248f6b4eda115acf7c79dc
+    [ -d "$dir/.git" ] || git clone --quiet https://github.com/devZer0/libsml-testing "$dir"
+    git -C "$dir" fetch --quiet origin "$rev" 2>/dev/null || true
+    git -C "$dir" -c advice.detachedHead=false checkout --quiet "$rev"
+    echo "libsml-testing at $(git -C "$dir" rev-parse HEAD)"
+
 # Fuzz each target for a minute (nightly + cargo-fuzz).
 fuzz seconds="60":
-    for t in transport message; do cargo +nightly fuzz run "$t" -- -max_total_time={{seconds}} -timeout=20; done
+    for t in transport message obis; do cargo +nightly fuzz run "$t" -- -max_total_time={{seconds}} -timeout=20; done
 
-# Decode a hex capture: `just decode capture.hex`
-decode file:
-    cargo run -q --example decode < {{file}}
+# Decode a capture (hex or binary) and diagnose it: `just decode capture.hex`
+decode file *flags:
+    cargo run -q --example decode -- {{flags}} {{file}}
 
 site:
     zola --root site serve

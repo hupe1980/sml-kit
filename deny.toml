@@ -1,6 +1,6 @@
 # `cargo deny check`: licences, advisories and duplicate dependencies.
 #
-# The library has no dependencies (D-001). This file exists so that the first one
+# The library has no dependencies. This file exists so that the first one
 # to arrive is checked rather than waved through.
 
 [graph]

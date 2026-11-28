@@ -1,12 +1,11 @@
 ```rust
-use sml_kit::sim::{Reading, Telegram};
-use sml_kit::{Obis, Unit, encode_frame};
+use sml_kit::{ListEntry, Obis, Unit, encode_frame, sim::Telegram};
 
-let readings = [Reading::Number {
-    obis: Obis::ENERGY_IMPORT, unit: Unit::WH,
-    scaler: -1, value: 123_456_789,
-}];
-let t = Telegram { server_id, file_id: b"F1", readings: &readings };
+let entries = [
+    ListEntry::bytes(Obis::MANUFACTURER, b"SIM"),
+    ListEntry::number(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
+];
+let t = Telegram { server_id, file_id: b"F1", entries: &entries };
 let n = t.write(&mut payload)?;
 let m = encode_frame(&payload[..n], &mut wire)?;
 ```

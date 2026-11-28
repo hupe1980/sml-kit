@@ -14,18 +14,20 @@ include = ["/src", "/examples", "/README.md", "/CHANGELOG.md", "/LICENSE-MIT", "
 
 # No dependencies, on purpose: the decoder faces bytes from an optical head or a
 # gateway's meter bus before anything about them is known, and every crate in the
-# tree is one more thing somebody has to trust (D-001).
+# tree is one more thing somebody has to trust.
 [dependencies]
 
 [features]
 default = ["std"]
-# `std` adds `std::error::Error` for `Error` and nothing else. The core never
-# allocates, with or without it.
+# `std` adds `std::error::Error` for `Error` and the blocking `io::FrameReader`. The
+# core never allocates, with or without it.
 std = []
 
 [package.metadata.docs.rs]
 all-features = true
 rustdoc-args = ["--cfg", "docsrs"]
+# Show the examples (capture tool, serial loop, simulator) next to the items they use.
+cargo-args = ["-Zunstable-options", "-Zrustdoc-scrape-examples"]
 
 [profile.release]
 lto = true
@@ -38,6 +40,11 @@ path = "examples/readout.rs"
 required-features = ["std"]
 
 [[example]]
-name = "decode"    # hex on stdin, the readings out — for a capture from a real meter
+name = "decode"    # a capture (hex or binary) in, readings and a diagnosis out
 path = "examples/decode.rs"
+required-features = ["std"]
+
+[[example]]
+name = "serial"    # a blocking loop over an IR head (or stdin)
+path = "examples/serial.rs"
 required-features = ["std"]

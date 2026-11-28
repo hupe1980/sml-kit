@@ -9,7 +9,7 @@ pub type Result<T> = core::result::Result<T, Error>;
 ///
 /// Every variant is a property of the input, never of this crate's state: a decoder
 /// that returns an error can be fed the next byte.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Error {
     /// The input ended in the middle of a value.
@@ -42,8 +42,13 @@ pub enum Error {
     MissingEndOfMessage,
     /// An object name is not the six bytes of an OBIS code.
     ObisLength(usize),
-    /// An `SML_Time` uses a choice tag this crate does not know.
-    UnknownTimeChoice(u64),
+    /// A choice (`SML_Time`, `SML_Value`) uses a tag this crate does not know.
+    UnknownChoice {
+        /// The choice type, e.g. `"SML_Time"`.
+        what: &'static str,
+        /// The tag on the wire.
+        choice: u64,
+    },
     /// The message CRC does not match its bytes.
     MessageCrc {
         /// CRC computed over the message.
@@ -70,6 +75,13 @@ pub enum Error {
     BufferFull,
     /// The output buffer is too small for what is being written.
     OutputTooSmall,
+    /// The frame holds no `GetListResponse`, so there are no readings in it.
+    NoReadings,
+    /// Text is not an OBIS code (`A-B:C.D.E*F`, `A-B:C.D.E` or `C.D.E`).
+    ObisSyntax,
+    /// An [`SmlFile`](crate::SmlFile) does not open first and close last, or has more
+    /// than 256 messages.
+    InvalidFile,
 }
 
 impl fmt::Display for Error {
@@ -88,7 +100,7 @@ impl fmt::Display for Error {
             Self::DepthLimit => f.write_str("lists nested too deeply"),
             Self::MissingEndOfMessage => f.write_str("end-of-message byte missing"),
             Self::ObisLength(n) => write!(f, "object name has {n} bytes, an OBIS code has 6"),
-            Self::UnknownTimeChoice(c) => write!(f, "unknown SML_Time choice {c}"),
+            Self::UnknownChoice { what, choice } => write!(f, "unknown {what} choice {choice}"),
             Self::MessageCrc { computed, found } => {
                 write!(f, "message CRC 0x{found:04x} does not match computed 0x{computed:04x}")
             }
@@ -100,9 +112,40 @@ impl fmt::Display for Error {
             Self::UnexpectedStart => f.write_str("new start sequence inside a frame"),
             Self::BufferFull => f.write_str("frame larger than the decoder buffer"),
             Self::OutputTooSmall => f.write_str("output buffer too small"),
+            Self::NoReadings => f.write_str("the frame holds no GetListResponse"),
+            Self::ObisSyntax => f.write_str("not an OBIS code (expected A-B:C.D.E*F, A-B:C.D.E or C.D.E)"),
+            Self::InvalidFile => {
+                f.write_str("an SML file opens first, closes last and has at most 256 messages")
+            }
         }
     }
 }
 
-#[cfg(feature = "std")]
-impl std::error::Error for Error {}
+/// The core error trait: available without `std` (stable since Rust 1.81).
+impl core::error::Error for Error {}
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use super::*;
+    use std::string::ToString;
+
+    #[test]
+    fn errors_say_what_is_wrong() {
+        assert_eq!(
+            Error::FrameCrc { computed: 0x1234, found: 0xabcd }.to_string(),
+            "frame CRC 0xabcd does not match computed 0x1234"
+        );
+        assert_eq!(
+            Error::UnknownChoice { what: "SML_Time", choice: 9 }.to_string(),
+            "unknown SML_Time choice 9"
+        );
+        assert_eq!(Error::NoReadings.to_string(), "the frame holds no GetListResponse");
+        assert_eq!(
+            Error::InvalidFile.to_string(),
+            "an SML file opens first, closes last and has at most 256 messages"
+        );
+        let as_trait: &dyn core::error::Error = &Error::DepthLimit;
+        assert_eq!(as_trait.to_string(), "lists nested too deeply");
+    }
+}
