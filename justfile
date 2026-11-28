@@ -46,9 +46,13 @@ corpus:
     set -euo pipefail
     dir=target/corpus/libsml-testing
     rev=a3c7869fca8ad73c34248f6b4eda115acf7c79dc
-    [ -d "$dir/.git" ] || git clone --quiet https://github.com/devZer0/libsml-testing "$dir"
-    git -C "$dir" fetch --quiet origin "$rev" 2>/dev/null || true
-    git -C "$dir" -c advice.detachedHead=false checkout --quiet "$rev"
+    checkout() { git -C "$dir" -c advice.detachedHead=false checkout --quiet --force "$rev" 2>/dev/null; }
+    # A copy restored from a build cache can be incomplete: start over when it is.
+    if ! checkout; then
+        rm -rf "$dir"
+        git clone --quiet https://github.com/devZer0/libsml-testing "$dir"
+        checkout
+    fi
     echo "libsml-testing at $(git -C "$dir" rev-parse HEAD)"
 
 # Fuzz each target for a minute (nightly + cargo-fuzz).
