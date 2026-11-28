@@ -6,8 +6,8 @@ weight = 30
 
 ## No std, no allocator, no dependencies
 
-```toml
-sml-kit = { version = "0.1", default-features = false }
+```sh
+cargo add sml-kit --no-default-features
 ```
 
 The crate has no dependencies and never allocates, with or without `std`. The `std`
@@ -56,9 +56,7 @@ loop {
 ```
 
 `push` returns the frame only until the next byte, so the loop can await while handling
-it; nothing is copied. A test drives this loop with a minimal executor over a source that
-delivers a telegram in 1-, 7- and 13-byte pieces with a pending read in between
-(`tests/async_loop.rs`).
+it; nothing is copied.
 
 ## No panic path
 

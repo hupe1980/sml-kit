@@ -8,15 +8,14 @@ New to SML, OBIS codes or reading heads? Start with [What is SML?](@/docs/what-i
 
 ## Add the crate
 
-```toml
-[dependencies]
-sml-kit = "0.1"
+```sh
+cargo add sml-kit
 ```
 
 For a microcontroller, turn off the default `std` feature. Nothing else changes:
 
-```toml
-sml-kit = { version = "0.1", default-features = false }
+```sh
+cargo add sml-kit --no-default-features
 ```
 
 ## Read a meter

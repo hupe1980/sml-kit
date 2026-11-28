@@ -1,9 +1,9 @@
 [package]
 name = "sml-kit"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.85"
-description = "SML (Smart Message Language) for Rust: German smart meter readout with a sans-I/O, no_std, allocation-free core"
+description = "Read German smart meters in Rust: SML (Smart Message Language) decoder and encoder, sans-I/O, no_std, no allocator, no dependencies"
 homepage = "https://hupe1980.github.io/sml-kit/"
 documentation = "https://docs.rs/sml-kit"
 repository = "https://github.com/hupe1980/sml-kit"

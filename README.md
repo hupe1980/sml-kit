@@ -29,10 +29,9 @@ fn on_bytes(decoder: &mut Decoder<[u8; 1024]>, bytes: &[u8]) {
 
 ## Install
 
-```toml
-[dependencies]
-sml-kit = "0.1"                                             # desktop, Raspberry Pi, server
-# sml-kit = { version = "0.1", default-features = false }   # microcontroller: no std, no alloc
+```sh
+cargo add sml-kit                                # desktop, Raspberry Pi, server
+cargo add sml-kit --no-default-features          # microcontroller: no std, no alloc
 ```
 
 To read a real meter you need an infrared reading head on its optical interface

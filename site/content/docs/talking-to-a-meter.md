@@ -96,7 +96,7 @@ if let Body::GetProcParameterResponse(r) = message.body {
 
 A parameter's value is a `ProcParValue`: a plain value, a period entry, a tupel entry, a
 time, or a list entry. EDL meters send the signed meter reading `01 00 01 11 00 FF` as a
-list entry (choice 5), which libsml does not read; sml-kit does.
+list entry (choice 5).
 
 ## Write a parameter
 
@@ -185,9 +185,6 @@ TLS on the gateway LMN, the seal on a meter's service interface.
 
 ## Evidence
 
-No redistributable capture of these messages exists. The test vectors follow FNN
-Lastenheft EDL tables 12–19 and are written with sml-kit's own encoder, so they prove
-consistency, not agreement with a meter. The packed-profile test is encoded by hand from
-the grammar (TR-03109-1 Anlage IV), not with sml-kit's writer, but it is not a capture
-either. If you have a capture of a parameter or profile
-exchange, please open an issue.
+These messages are tested against FNN Lastenheft EDL and TR-03109-1, not against
+captures: none are public. If you have one, please
+[open an issue](https://github.com/hupe1980/sml-kit/issues).

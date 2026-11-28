@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+### Changed
+
+- README and docs: install with `cargo add`; shorter crate description.
+
 ## [0.1.0] - 2026-11-28
 
 The first release: SML for Rust, from the transport frame to exact readings, in both
@@ -67,5 +73,6 @@ directions.
 - Transport version 2 is not implemented: no device sends it, and FNN requires
   version 1.
 
-[Unreleased]: https://github.com/hupe1980/sml-kit/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hupe1980/sml-kit/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/hupe1980/sml-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hupe1980/sml-kit/releases/tag/v0.1.0
