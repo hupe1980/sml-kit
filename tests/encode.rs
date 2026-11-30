@@ -122,3 +122,69 @@ fn an_attention_is_described() {
     };
     assert_eq!(a.description(), Some("checksum faulty"));
 }
+
+/// Built in a `const`, like a simulator's register table.
+const IMPORT_MAX: sml_kit::ListEntry<'static> =
+    sml_kit::ListEntry::unsigned(sml_kit::Obis::ENERGY_IMPORT, sml_kit::Unit::WH, -1, u64::MAX);
+
+// 006-builder-ergonomics/SR-001
+#[test]
+fn an_unsigned_register_round_trips_exactly() {
+    use sml_kit::{ListEntry, Obis, SmlValue, Unit, readout, sim::Telegram};
+
+    let entries = [ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789), IMPORT_MAX];
+    let mut payload = [0u8; 256];
+    let n = Telegram { server_id: METER, file_id: b"F", entries: &entries }.write(&mut payload).unwrap();
+    // The value is `Unsigned` on the wire: TL byte 0x65 (4 bytes) before 123456789.
+    assert!(payload[..n].windows(5).any(|w| w == [0x65, 0x07, 0x5b, 0xcd, 0x15]));
+    let list = readout(&payload[..n]).unwrap();
+    let decoded: Vec<_> = list.entries.iter().map(Result::unwrap).collect();
+    assert_eq!(decoded, entries);
+    assert_eq!(decoded[0].value, SmlValue::Uint(123_456_789));
+    assert_eq!(decoded[0].quantity().unwrap().to_string(), "12345678.9 Wh");
+    assert_eq!(decoded[1].quantity().unwrap().mantissa, i128::from(u64::MAX));
+}
+
+// 006-builder-ergonomics/SR-001
+#[test]
+fn every_quantity_keeps_an_unsigned_above_i64_max() {
+    use sml_kit::{
+        GetProfilePackResponse, NameList, Obis, PeriodEntry, ProfileColumn, ProfileColumns, ProfilePeriod,
+        ProfilePeriods, ProfileValue, ProfileValues, SmlValue, Time, Unit,
+    };
+
+    let big = SmlValue::Uint(u64::MAX);
+    let tree = PeriodEntry {
+        obis: Obis::ENERGY_IMPORT,
+        unit: Unit::WH,
+        scaler: 0,
+        value: big,
+        value_signature: None,
+    };
+    assert_eq!(tree.quantity().unwrap().mantissa, i128::from(u64::MAX));
+    let low = PeriodEntry { value: SmlValue::Int(i64::MIN), ..tree };
+    assert_eq!(low.quantity().unwrap().mantissa, i128::from(i64::MIN));
+    assert_eq!(PeriodEntry { value: SmlValue::Bool(true), ..tree }.quantity(), None);
+
+    let columns = [ProfileColumn { obis: Obis::ENERGY_IMPORT, unit: Unit::WH, scaler: -1 }];
+    let values = [ProfileValue::new(big)];
+    let periods = [ProfilePeriod {
+        val_time: Time::SecIndex(900),
+        status: 0,
+        values: ProfileValues::from_slice(&values),
+        period_signature: None,
+    }];
+    let profile = GetProfilePackResponse {
+        server_id: ServerId::new(METER),
+        act_time: Time::SecIndex(1000),
+        reg_period: 900,
+        tree_path: NameList::from_slice(&[]),
+        columns: ProfileColumns::from_slice(&columns),
+        periods: ProfilePeriods::from_slice(&periods),
+        rawdata: None,
+        profile_signature: None,
+    };
+    let row = profile.periods.iter().next().unwrap().unwrap();
+    let q = profile.quantity(&row, Obis::ENERGY_IMPORT).unwrap();
+    assert_eq!((q.mantissa, q.exponent), (i128::from(u64::MAX), -1));
+}

@@ -175,11 +175,7 @@ pub struct PeriodEntry<'a> {
 impl PeriodEntry<'_> {
     /// The value as an exact [`Quantity`], when it is numeric.
     pub fn quantity(&self) -> Option<Quantity> {
-        let mantissa = match self.value {
-            SmlValue::Int(v) => i128::from(v),
-            SmlValue::Uint(v) => i128::from(v),
-            SmlValue::Bool(_) | SmlValue::Bytes(_) | SmlValue::Time(_) => return None,
-        };
+        let mantissa = self.value.as_integer()?;
         Some(Quantity { mantissa, exponent: self.scaler, unit: Some(self.unit) })
     }
 }

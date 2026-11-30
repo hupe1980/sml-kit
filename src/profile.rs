@@ -12,7 +12,7 @@
 //! };
 //!
 //! let columns = [ProfileColumn { obis: Obis::ENERGY_IMPORT, unit: Unit::WH, scaler: -1 }];
-//! let values = [ProfileValue { value: SmlValue::Uint(12_345), value_signature: None }];
+//! let values = [ProfileValue::new(SmlValue::Uint(12_345))];
 //! let periods = [ProfilePeriod {
 //!     val_time: Time::SecIndex(900),
 //!     status: 0,
@@ -75,11 +75,7 @@ impl<'a> GetProfilePackResponse<'a> {
         let index = self.columns.iter().position(|c| c.is_ok_and(|c| c.obis == obis))?;
         let column = self.columns.iter().nth(index)?.ok()?;
         let value = period.values.iter().nth(index)?.ok()?;
-        let mantissa = match value.value {
-            SmlValue::Int(v) => i128::from(v),
-            SmlValue::Uint(v) => i128::from(v),
-            SmlValue::Bool(_) | SmlValue::Bytes(_) | SmlValue::Time(_) => return None,
-        };
+        let mantissa = value.value.as_integer()?;
         Some(Quantity { mantissa, exponent: column.scaler, unit: Some(column.unit) })
     }
 
@@ -151,6 +147,13 @@ pub struct ProfileValue<'a> {
     pub value: SmlValue<'a>,
     /// A signature over the value, when the device signs. **Not verified** by this crate.
     pub value_signature: Option<&'a [u8]>,
+}
+
+impl<'a> ProfileValue<'a> {
+    /// A value without a signature.
+    pub const fn new(value: SmlValue<'a>) -> Self {
+        Self { value, value_signature: None }
+    }
 }
 
 impl sealed::Sealed for ProfileColumn {}

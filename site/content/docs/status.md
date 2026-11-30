@@ -15,7 +15,7 @@ weight = 80
 | Values | OBIS names and parsing, the full DLMS unit table, scaler, `SML_Time`, server IDs, energy direction from the status word |
 | Deviations | Holley KERMIT CRC, time without choice, DZG DVS74 power sign: named options, off by default ([Meter quirks](@/docs/meter-quirks.md)) |
 | I/O | Blocking `io::FrameReader` (`std`); async in any runtime over the same `Decoder` |
-| Writing | `Writer`, `Message::write`, `SmlFile`, `encode_frame`, `sim::Telegram` |
+| Writing | `Writer`, `Message::write`, `SmlFile`, `encode_frame`, `sim::Telegram`, `ListEntry::{number, unsigned}` |
 
 ## Confirmed by real meters
 

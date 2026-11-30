@@ -473,15 +473,39 @@ pub struct ListEntry<'a> {
 }
 
 impl<'a> ListEntry<'a> {
-    /// A numeric entry: `value × 10^scaler` in `unit`, no status, time or signature.
+    /// A signed numeric entry (`Integer` on the wire): `value × 10^scaler` in `unit`, no
+    /// status, time or signature. Power is signed; for energy registers see [`unsigned`].
+    ///
+    /// Set the other fields with struct update syntax:
+    /// `ListEntry { status: Some(0x0104), ..ListEntry::number(..) }`.
+    ///
+    /// [`unsigned`]: Self::unsigned
     pub const fn number(obis: Obis, unit: Unit, scaler: i8, value: i64) -> Self {
+        Self::numeric(obis, unit, scaler, SmlValue::Int(value))
+    }
+
+    /// An unsigned numeric entry (`Unsigned` on the wire), the encoding most meters use
+    /// for energy registers; otherwise like [`number`](Self::number).
+    ///
+    /// ```
+    /// use sml_kit::{ListEntry, Obis, SmlValue, Unit};
+    ///
+    /// const IMPORT: ListEntry<'static> = ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789);
+    /// assert_eq!(IMPORT.value, SmlValue::Uint(123_456_789));
+    /// assert_eq!(IMPORT.quantity().unwrap().to_string(), "12345678.9 Wh");
+    /// ```
+    pub const fn unsigned(obis: Obis, unit: Unit, scaler: i8, value: u64) -> Self {
+        Self::numeric(obis, unit, scaler, SmlValue::Uint(value))
+    }
+
+    const fn numeric(obis: Obis, unit: Unit, scaler: i8, value: SmlValue<'a>) -> Self {
         Self {
             obis,
             status: None,
             val_time: None,
             unit: Some(unit),
             scaler: Some(scaler),
-            value: SmlValue::Int(value),
+            value,
             value_signature: None,
         }
     }
@@ -550,11 +574,7 @@ impl ListEntry<'_> {
 
     /// The value as an exact [`Quantity`], when it is numeric.
     pub fn quantity(&self) -> Option<Quantity> {
-        let mantissa = match self.value {
-            SmlValue::Int(v) => i128::from(v),
-            SmlValue::Uint(v) => i128::from(v),
-            SmlValue::Bool(_) | SmlValue::Bytes(_) | SmlValue::Time(_) => return None,
-        };
+        let mantissa = self.value.as_integer()?;
         Some(Quantity { mantissa, exponent: self.scaler.unwrap_or(0), unit: self.unit })
     }
 }

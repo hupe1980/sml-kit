@@ -172,9 +172,17 @@ test builds with the types the decoder returns:
 ```rust
 use sml_kit::{ListEntries, ListEntry, Obis, Trees, Unit};
 
-let entries = [ListEntry::number(Obis::POWER, Unit::W, 0, 1337)];
+let entries = [
+    ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
+    ListEntry::number(Obis::POWER, Unit::W, 0, 1337),
+];
 let list = ListEntries::from_slice(&entries);
 ```
+
+`unsigned` writes `Unsigned`, `number` writes `Integer`. Meters send energy either way
+(18 of 31 public captures unsigned), and power signed; the decoder accepts both, and
+`SmlValue::as_integer` reads either as an exact `i128`. Packed-profile cells are
+`ProfileValue::new(value)`.
 
 ## Credentials
 

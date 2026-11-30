@@ -15,7 +15,7 @@
 //!
 //! // An ED300L feeding in: power without a sign, bit 5 set on 1.8.0.
 //! let entries = [
-//!     ListEntry { status: Some(0x1b0), ..ListEntry::number(Obis::ENERGY_IMPORT, Unit::WH, -1, 12_345) },
+//!     ListEntry { status: Some(0x1b0), ..ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 12_345) },
 //!     ListEntry::number(Obis::POWER, Unit::W, 0, 230),
 //! ];
 //! let list = GetListResponse {

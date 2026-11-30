@@ -129,7 +129,7 @@ fn a_built_row_shorter_than_the_header_has_no_value_for_the_missing_column() {
         ProfileColumn { obis: Obis::ENERGY_IMPORT, unit: Unit::WH, scaler: 0 },
         ProfileColumn { obis: Obis::ENERGY_EXPORT, unit: Unit::WH, scaler: 0 },
     ];
-    let values = [ProfileValue { value: SmlValue::Uint(1), value_signature: None }];
+    let values = [ProfileValue::new(SmlValue::Uint(1))];
     let row = ProfilePeriod {
         val_time: Time::SecIndex(1),
         status: 0,
@@ -202,4 +202,15 @@ fn every_corruption_of_a_profile_pack_is_an_error_or_a_value_never_a_panic() {
             touch(&bad);
         }
     }
+}
+
+#[test]
+fn a_value_without_signature_is_one_call() {
+    let v = ProfileValue::new(SmlValue::Uint(7));
+    assert_eq!(v, ProfileValue { value: SmlValue::Uint(7), value_signature: None });
+    let mut buf = [0u8; 16];
+    let mut w = Writer::new(&mut buf);
+    sml_kit::Element::write(&v, &mut w).unwrap();
+    let n = w.position();
+    assert_eq!(&buf[..n], [0x72, 0x62, 0x07, 0x01]);
 }

@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
+### Added
+
+- `ListEntry::unsigned`: an energy register as `Unsigned` on the wire, `const` like
+  `number`.
+- `SmlValue::as_integer`: the exact `i128` of an `Int` or `Uint`.
+- `ProfileValue::new`: a packed-profile value without a signature.
+- `Unit::M3_CORRECTED` (14) and `Unit::M3_PER_H_CORRECTED` (16) for gas; `Unit::M3` is
+  found by searching the docs for `CUBIC_METRE`.
+
 ## [0.1.1] - 2026-11-28
 
 ### Changed
@@ -73,6 +84,7 @@ directions.
 - Transport version 2 is not implemented: no device sends it, and FNN requires
   version 1.
 
-[Unreleased]: https://github.com/hupe1980/sml-kit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/hupe1980/sml-kit/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/hupe1980/sml-kit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/hupe1980/sml-kit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hupe1980/sml-kit/releases/tag/v0.1.0

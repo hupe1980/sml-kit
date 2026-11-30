@@ -9,7 +9,7 @@
 //!
 //! let entries = [
 //!     ListEntry::bytes(Obis::MANUFACTURER, b"SIM"),
-//!     ListEntry::number(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
+//!     ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
 //! ];
 //! let telegram = Telegram { server_id: b"\x0a\x01SIM\x00\x00\x00\x00\x01", file_id: b"F1", entries: &entries };
 //! let mut payload = [0u8; 256];

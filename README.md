@@ -69,7 +69,7 @@ cargo run --example decode -- capture.bin   # raw or hex: readings, and what you
 | **Request files** | `SmlFile`: open, requests, close with transaction IDs and CRCs in one call |
 | **Blocking I/O** (`std`) | `io::FrameReader` over any `std::io::Read` |
 | **Async** | the same `Decoder` in Embassy, Tokio or any runtime, no dependency |
-| **Simulator** | `sim::Telegram` for tests |
+| **Simulator** | `sim::Telegram` and `ListEntry::{number, unsigned}` for tests and simulated meters |
 
 Not supported: verifying SML signatures (they are exposed as bytes), transport
 version 2 (no device sends it), and IEC 62056-21 text (an older protocol).

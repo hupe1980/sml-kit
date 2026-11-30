@@ -13,8 +13,8 @@ fn main() -> Result<(), sml_kit::Error> {
     let entries = [
         ListEntry::bytes(Obis::MANUFACTURER, b"SIM"),
         ListEntry::bytes(Obis::DEVICE_ID, &[0x0A, 0x01, 0x53, 0x49, 0x4D, 0, 0, 0, 0, 1]),
-        ListEntry::number(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
-        ListEntry::number(Obis::ENERGY_EXPORT, Unit::WH, -1, 4_200),
+        ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
+        ListEntry::unsigned(Obis::ENERGY_EXPORT, Unit::WH, -1, 4_200),
         ListEntry::number(Obis::POWER, Unit::W, 0, 1_337),
     ];
     let telegram = Telegram {

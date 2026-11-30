@@ -21,13 +21,16 @@ a capture file, and may be truncated, corrupted, replayed or crafted.
 | Meter bytes carry terminal escape sequences into logs | `ServerId` shows text only for three uppercase letters, everything else as hex; the capture tool escapes values |
 | A stream that never ends a frame exhausts memory | `io::FrameReader` has a fixed-capacity buffer; an oversized frame is an error and reading continues |
 | A packed profile pairs a value with the wrong column | A decoded row must have one value per column (TR-03109-1 Anlage IV (77)), otherwise `ListLength`; the scaler and unit come only from the row's own column |
+| A large register is truncated or re-signed | Every quantity widens `Int` and `Uint` to `i128` through one function (`SmlValue::as_integer`), tested at `u64::MAX` and `i64::MIN` |
+| Corrected gas volume is read as operating volume | Units 13/14 and 15/16 are distinct named codes that compare unequal; their docs say they share a symbol |
 | A feed-in reading gets the wrong sign | The status-word layout is named by the caller, never guessed; `signed_power` never overrides a sign the meter sent; each layout is checked on real captures |
 
 ## What it does not defend against
 
 - **Forgery.** A CRC detects accidents, not attackers. SML signatures (`valueSignature`,
-  `listSignature`, `globalSignature`) are exposed as bytes but **not verified** yet. Nothing in the API calls a reading authenticated. Readings from an
-  untrusted channel are not evidence of anything.
+  `listSignature`, `globalSignature`) are exposed as bytes and **not verified**; nothing
+  in the API calls a reading authenticated. Readings from an untrusted channel are not
+  evidence of anything.
 - **Replay.** A recorded telegram decodes the same way twice. Freshness belongs to the
   caller (e.g. comparing `actSensorTime` or the register value).
 - **Confidentiality.** SML on the optical interface is plaintext by design. The

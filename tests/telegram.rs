@@ -11,7 +11,7 @@ const SERVER: &[u8] = &[0x0A, 0x01, 0x45, 0x4D, 0x48, 0, 0, 0x12, 0x34, 0x56];
 fn readings() -> [ListEntry<'static>; 4] {
     [
         ListEntry::bytes(Obis::DEVICE_ID, SERVER),
-        ListEntry::number(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
+        ListEntry::unsigned(Obis::ENERGY_IMPORT, Unit::WH, -1, 123_456_789),
         ListEntry::number(Obis::ENERGY_EXPORT, Unit::WH, -1, 0),
         ListEntry::number(Obis::POWER, Unit::W, 0, -512),
     ]

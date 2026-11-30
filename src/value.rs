@@ -20,6 +20,24 @@ pub enum SmlValue<'a> {
 }
 
 impl<'a> SmlValue<'a> {
+    /// The exact integer of an `Int` or `Uint`; `None` for every other kind. Every
+    /// `i64` and `u64` fits an `i128`, so nothing is truncated or re-signed.
+    ///
+    /// ```
+    /// use sml_kit::SmlValue;
+    ///
+    /// assert_eq!(SmlValue::Uint(u64::MAX).as_integer(), Some(18_446_744_073_709_551_615));
+    /// assert_eq!(SmlValue::Int(-5).as_integer(), Some(-5));
+    /// assert_eq!(SmlValue::Bytes(b"ISK").as_integer(), None);
+    /// ```
+    pub fn as_integer(&self) -> Option<i128> {
+        match *self {
+            Self::Int(v) => Some(i128::from(v)),
+            Self::Uint(v) => Some(i128::from(v)),
+            Self::Bool(_) | Self::Bytes(_) | Self::Time(_) => None,
+        }
+    }
+
     /// Read a value. Returns it with the number of data bytes of an integer on the wire
     /// (0 for every other type), which the DZG correction needs.
     pub(crate) fn read(r: &mut Reader<'a>, options: ParseOptions) -> Result<(Self, usize)> {
@@ -62,10 +80,20 @@ pub struct Unit(pub u8);
 impl Unit {
     /// Temperature, degree Celsius.
     pub const CELSIUS: Self = Self(9);
-    /// Volume, cubic metre.
+    /// Volume, cubic metre (gas: operating volume).
+    #[doc(alias("CUBIC_METRE", "CUBIC_METER"))]
     pub const M3: Self = Self(13);
+    /// Corrected volume, cubic metre (gas: volume at base conditions). Displays as `m³`
+    /// like [`M3`](Self::M3); compare the units, not their symbols.
+    #[doc(alias("CUBIC_METRE_CORRECTED", "CUBIC_METER_CORRECTED"))]
+    pub const M3_CORRECTED: Self = Self(14);
     /// Volume flow, cubic metre per hour.
+    #[doc(alias("CUBIC_METRE_PER_HOUR", "CUBIC_METER_PER_HOUR"))]
     pub const M3_PER_H: Self = Self(15);
+    /// Corrected volume flow, cubic metre per hour. Displays as `m³/h` like
+    /// [`M3_PER_H`](Self::M3_PER_H).
+    #[doc(alias("CUBIC_METRE_PER_HOUR_CORRECTED", "CUBIC_METER_PER_HOUR_CORRECTED"))]
+    pub const M3_PER_H_CORRECTED: Self = Self(16);
     /// Active power, watt.
     pub const W: Self = Self(27);
     /// Apparent power, volt-ampere.
@@ -408,6 +436,27 @@ mod tests {
         assert_eq!(Unit(57).to_string(), "unit(57)");
         assert_eq!(Unit::WH.to_string(), "Wh");
         assert_eq!(Quantity { mantissa: 3, exponent: 0, unit: Some(Unit::COUNT) }.to_string(), "3");
+    }
+
+    // 006-builder-ergonomics/SR-002
+    #[test]
+    fn corrected_volume_is_its_own_unit() {
+        assert_ne!(Unit::M3, Unit::M3_CORRECTED);
+        assert_ne!(Unit::M3_PER_H, Unit::M3_PER_H_CORRECTED);
+        assert_eq!((Unit::M3_CORRECTED.0, Unit::M3_PER_H_CORRECTED.0), (14, 16));
+        assert_eq!(Unit::M3.to_string(), Unit::M3_CORRECTED.to_string());
+        assert_eq!(Unit::M3_PER_H_CORRECTED.to_string(), "m³/h");
+    }
+
+    // 006-builder-ergonomics/SR-001
+    #[test]
+    fn integers_widen_exactly() {
+        assert_eq!(SmlValue::Uint(u64::MAX).as_integer(), Some(18_446_744_073_709_551_615));
+        assert_eq!(SmlValue::Int(i64::MIN).as_integer(), Some(-9_223_372_036_854_775_808));
+        assert_eq!(SmlValue::Uint(0).as_integer(), Some(0));
+        assert_eq!(SmlValue::Bool(true).as_integer(), None);
+        assert_eq!(SmlValue::Bytes(b"1").as_integer(), None);
+        assert_eq!(SmlValue::Time(Time::SecIndex(1)).as_integer(), None);
     }
 
     #[test]

@@ -5,7 +5,7 @@ A release is the maintainer's act; this is the checklist.
 1. **Gates green**: `just ci` locally and the CI workflow on `main`, including the corpus
    job.
 2. **Changelog**: every public change is in it; move *Unreleased* to the new version with
-   the date. After the first release, also run `cargo semver-checks`.
+   the date.
 3. **Version**: bump `Cargo.toml`; check the README's install snippet and the site.
 4. **Package**: `cargo package --list` holds `src/`, `examples/`, README, CHANGELOG and
    the licences, and no corpus file; `cargo publish --dry-run`.

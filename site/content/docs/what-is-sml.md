@@ -94,8 +94,8 @@ codes sml-kit names.
 ## Signatures
 
 Some meters sign values and send a public key (OBIS `129-129:199.130.5`). A CRC detects
-transmission errors, not forgery. sml-kit exposes signatures as bytes but does not verify
-them yet, so treat readings from a channel others can reach as untrusted.
+transmission errors, not forgery. sml-kit exposes signatures as bytes and does not verify
+them, so treat readings from a channel others can reach as untrusted.
 
 ## Glossary
 
